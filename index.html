@@ -268,12 +268,18 @@
   .menu-item small,.menu-row small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
   .menu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:16px;font-weight:700}
   .menu-row .seg button{min-width:0;padding:0 10px}
+  .dd-pick{position:relative;cursor:pointer}
+  .dd-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+  .d-datenav{display:flex;align-items:center;gap:.7rem}
+  .d-date{font-size:2rem;font-weight:900;line-height:1.2;white-space:nowrap}
+  .d-head .d-sync{margin-left:auto}
+  .d-head .sub,.d-head .dd-today,.d-head h1,.d-sync b,.d-sync small{white-space:nowrap}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261127d"></script>
+<script src="data.js?v=20261201a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -879,14 +885,26 @@ function displayGo(step) {
   date = s; manualDate = s !== todayStr(); lastNavAt = Date.now();
   state = null; render(); scheduleRefresh();
 }
+function displayPick(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return;
+  if (v > todayStr()) { v = todayStr(); }
+  date = v; manualDate = v !== todayStr(); lastNavAt = Date.now();
+  state = null; render(); scheduleRefresh();
+}
+/* 大螢幕的日期切換：‹ 前一個上課日、點日期可直接選指定日期、› 下一個上課日、回到今天 */
+function displayDateNav(dateClass) {
+  var isToday = date === todayStr();
+  return '<button class="dd-nav" aria-label="前一個上課日" onclick="displayGo(-1)">' + ICON.left + '</button>' +
+    '<label class="' + dateClass + ' dd-pick" title="點一下選擇日期">' + niceDate(date) + ' ' + weekday(date) +
+      '<input type="date" aria-label="選擇日期" max="' + todayStr() + '" value="' + date + '" onchange="displayPick(this.value)"></label>' +
+    '<button class="dd-nav" aria-label="下一個上課日" onclick="displayGo(1)"' + (isToday ? ' disabled' : '') + '>' + ICON.right + '</button>';
+}
 function displayToday() { date = todayStr(); manualDate = false; state = null; render(); scheduleRefresh(); }
 function renderDiaryScreen() {
   var zoomCtl = '<span class="d-zoom"><button aria-label="縮小" onclick="zoom(-0.1)">－</button><button aria-label="放大" onclick="zoom(0.1)">＋</button></span>';
   var isToday = date === todayStr();
   var h = '<div class="dd-wrap"><header class="dd-head"><h1>聯絡簿</h1>' +
-    '<button class="dd-nav" aria-label="前一個上課日" onclick="displayGo(-1)">' + ICON.left + '</button>' +
-    '<div class="date">' + niceDate(date) + ' ' + weekday(date) + '</div>' +
-    '<button class="dd-nav" aria-label="下一個上課日" onclick="displayGo(1)"' + (isToday ? ' disabled' : '') + '>' + ICON.right + '</button>' +
+    displayDateNav('date') +
     (weekNo(date) ? '<div class="week">第 ' + weekNo(date) + ' 週</div>' : '') +
     (isToday ? '' : '<button class="dd-today" onclick="displayToday()">回到今天</button>') +
     '<div class="cls"><span class="dot"></span><span id="sync-label" class="hidden"></span>' + esc(state && state.className ? state.className : '') + '</div>' + zoomCtl + '</header>';
@@ -1150,8 +1168,11 @@ function renderTeacher() {
 function renderDisplay() {
   if (isDiaryScreen()) return renderDiaryScreen();
   var diaryMode = false;
-  var h = '<div class="d-wrap"><header class="d-head"><div><h1>' + (diaryMode ? '今日聯絡簿' : '今日作業') + '</h1><div class="sub">' +
-    niceDate(date) + ' ' + weekday(date) + (state && state.className ? '・' + esc(state.className) : '') + '</div></div>' +
+  var isToday = date === todayStr();
+  var h = '<div class="d-wrap"><header class="d-head"><div><h1>' + (isToday ? '今日作業' : '作業') + '</h1><div class="sub">' +
+    (state && state.className ? esc(state.className) : '') + (weekNo(date) ? '・第 ' + weekNo(date) + ' 週' : '') + '</div></div>' +
+    '<div class="d-datenav">' + displayDateNav('d-date') +
+    (isToday ? '' : '<button class="dd-today" onclick="displayToday()">回到今天</button>') + '</div>' +
     '<div class="d-sync"><span class="dot"></span><div><b id="sync-label">即時同步中</b><small>' +
     esc(state && state.last ? '剛剛更新：' + state.last : '由老師手機登記，畫面自動更新') + '</small></div></div></header>';
   h += ttStrip();
@@ -1170,7 +1191,7 @@ function renderDisplay() {
     return h + '<footer class="d-foot"><span>請把以上內容抄進聯絡簿</span>' + zoomCtl + '</footer></div>';
   }
 
-  if (!state.assignments.length) return h + '<div class="d-off"><h2>今天還沒有登記作業</h2><p>老師新增作業後，這裡會自動出現。</p></div></div>';
+  if (!state.assignments.length) return h + '<div class="d-off"><h2>' + (date === todayStr() ? '今天還沒有登記作業' : '這一天沒有登記作業') + '</h2><p>老師新增作業後，這裡會自動出現。</p></div></div>';
 
   h += '<div class="d-cards">';
   state.assignments.forEach(function (a) {
