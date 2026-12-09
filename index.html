@@ -274,12 +274,30 @@
   .d-date{font-size:2rem;font-weight:900;line-height:1.2;white-space:nowrap}
   .d-head .d-sync{margin-left:auto}
   .d-head .sub,.d-head .dd-today,.d-head h1,.d-sync b,.d-sync small{white-space:nowrap}
+  .ck-wrap{flex:none;background:#fff;border:1px solid var(--line);border-radius:1rem;padding:.6rem 1rem .8rem}
+  .ck-head{display:flex;align-items:baseline;gap:1rem;margin-bottom:.5rem;flex-wrap:wrap}
+  .ck-head b{font-size:1.5rem;font-weight:900}
+  .ck-head span{font-size:1.05rem;color:var(--muted);font-weight:700}
+  .ck-head .ck-sum{margin-left:auto;display:flex;align-items:center;gap:.4rem}
+  .ck-dot{display:inline-block;width:.9rem;height:.9rem;border-radius:.25rem;vertical-align:-.1rem}
+  .ck-dot.wait{background:#F2B84B}.ck-dot.ok{background:#1F6B4F}
+  .ck-seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.1rem,1fr));gap:.4rem}
+  .ck-seat{height:2.9rem;border-radius:.6rem;border:2px solid var(--line2);background:#fff;font-size:1.35rem;font-weight:900;color:var(--ink);cursor:pointer;padding:0;font-variant-numeric:tabular-nums}
+  .ck-seat:active{transform:scale(.94)}
+  .ck-seat.wait{background:#F2B84B;border-color:#F2B84B;color:#3D2A00}
+  .ck-seat.ok{background:#1F6B4F;border-color:#1F6B4F;color:#fff}
+  .ck-seat.leave{background:#E6E8EC;border-color:#E6E8EC;color:#9AA0AA;cursor:default}
+  .ck-panel{background:#FFF7E6;border:1px solid #F2D9A6;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .ck-panel b{font-size:16px}.ck-panel small{display:block;color:var(--muted);font-size:12px}
+  .ck-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .ck-chip{height:36px;padding:0 10px;border-radius:10px;border:1px solid #E5C987;background:#fff;font-size:15px;font-weight:800;color:#5A3D00;cursor:pointer}
+  .dd-portrait .ck-seats{grid-template-columns:repeat(6,1fr)}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261201a"></script>
+<script src="data.js?v=20261209a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -915,7 +933,7 @@ function renderDiaryScreen() {
   if (!state) return h + '<div class="d-off"><p>載入中…</p></div></div>';
   if (state.day.type === '停課') return h + '<div class="d-off"><h2>' + (isToday ? '今天' : '這一天') + '是停課日</h2><p>' + (isToday ? '好好休息！' : '按左右箭頭查看其他天') + '</p></div></div>';
   var blocks = state.blocks.filter(function (b) { return b.show; });
-  if (!state.items.length || !blocks.length) return h + '<div class="d-off"><h2>' + (isToday ? '今天的聯絡簿還沒有內容' : '這一天沒有聯絡簿內容') + '</h2><p>' + (isToday ? '老師填寫後，這裡會自動出現。' : '按左右箭頭查看其他天') + '</p></div></div>';
+  if (!state.items.length || !blocks.length) return h + '<div class="d-off"><h2>' + (isToday ? '今天的聯絡簿還沒有內容' : '這一天沒有聯絡簿內容') + '</h2><p>' + (isToday ? '老師填寫後，這裡會自動出現。' : '按左右箭頭查看其他天') + '</p></div>' + checkinStrip() + '</div>';
 
   h += '<div class="dd-rows">';
   blocks.forEach(function (b) {
@@ -932,8 +950,46 @@ function renderDiaryScreen() {
     });
     h += '</ol></div></section>';
   });
-  return h + '</div></div>';
+  return h + '</div>' + checkinStrip() + '</div>';
 }
+
+/* ---------- 學生交聯絡簿報到：大螢幕聯絡簿畫面最下方的座號列 ---------- */
+function checkinCard() { return state.assignments.filter(function (a) { return a.src === 'checkin'; })[0] || null; }
+function checkinStrip() {
+  if (!state || date !== todayStr() || state.day.type === '停課') return '';
+  var card = checkinCard(), h = '';
+  var done = 0, pend = 0;
+  for (var n = 1; n <= state.size; n++) {
+    if (state.skip.indexOf(n) >= 0) continue;
+    var cls = 'ck-seat', label = n + ' 號';
+    if (state.leave.indexOf(n) >= 0) { cls += ' leave'; label += '，請假'; }
+    else if (card && card.seats[n - 1] !== '未交') { cls += ' ok'; label += '，老師已確認'; done++; }
+    else if (state.checkin.indexOf(n) >= 0) { cls += ' wait'; label += '，已報到'; pend++; }
+    h += '<button class="' + cls + '" aria-label="' + label + '" onclick="studentCheckIn(' + n + ')">' + pad(n) + '</button>';
+  }
+  return '<section class="ck-wrap" aria-label="交聯絡簿報到"><div class="ck-head"><b>交聯絡簿</b><span>放好聯絡簿後，點自己的座號</span>' +
+    '<span class="ck-sum"><i class="ck-dot wait"></i>已報到 ' + pend + '　<i class="ck-dot ok"></i>老師已確認 ' + done + '</span></div>' +
+    '<div class="ck-seats">' + h + '</div></section>';
+}
+function studentCheckIn(n) {
+  var card = checkinCard();
+  if (state.leave.indexOf(n) >= 0) return;
+  if (card && card.seats[n - 1] !== '未交') { toast(n + ' 號已經交了'); return; }
+  if (state.checkin.indexOf(n) >= 0) { toast(n + ' 號已報到，等老師確認'); return; }
+  write('checkIn', [date, n], n + ' 號報到成功');
+}
+/* 老師頁：顯示報到名單，確認後記到「聯絡簿」卡片 */
+function checkinPanel() {
+  if (!state.checkin.length) return '';
+  return '<div class="ck-panel"><div><b>聯絡簿報到 ' + state.checkin.length + ' 位</b><small>點座號可取消誤點的報到</small></div>' +
+    '<div class="ck-chips">' + state.checkin.map(function (n) {
+      return '<button class="ck-chip" aria-label="取消 ' + n + ' 號報到" onclick="cancelCheckIn(' + n + ')">' + pad(n) + ' ×</button>';
+    }).join('') + '</div>' +
+    '<button class="btn btn-blue" style="width:100%" onclick="confirmCheckIn()">確認，記為「聯絡簿」已交</button></div>';
+}
+function cancelCheckIn(n) { write('cancelCheckIn', [date, n], '已取消 ' + n + ' 號的報到'); }
+function confirmCheckIn() { var k = state.checkin.length; write('confirmCheckIn', [date], '已將 ' + k + ' 位記為「聯絡簿」已交'); }
+
 /* 每一列各自找出「放得下所有項目」的最大字級；大／中／小只是設定上限 */
 function fitDiary() {
   var root = document.documentElement;
@@ -1092,6 +1148,7 @@ function renderTeacher() {
 
   if (!state) return h + '<div style="padding:40px;text-align:center;color:var(--muted)">載入中…</div>';
   if (date === todayStr() && state.day.type !== '停課') h += '<div class="t-tt" id="t-tt" style="margin:12px 16px 0' + (ttTeacherInner().indexOf('<small>') === 0 ? ';display:none' : '') + '">' + ttTeacherInner() + '</div>';
+  h += checkinPanel() ? '<div style="margin:12px 16px 0">' + checkinPanel() + '</div>' : '';
   if (tab === 'diary' && state.day.type !== '停課') return h + renderDiaryEditor();
 
   h += '<main class="t-main">';
