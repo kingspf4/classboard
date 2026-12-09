@@ -118,7 +118,7 @@ function watchDay(date) {
   attachedFor = key;
   dayListeners.forEach(function (l) { l.ref.off('value', l.fn); });
   dayListeners = [];
-  var paths = ['records|' + date, 'leave|' + date, 'items|' + date];
+  var paths = ['records|' + date, 'leave|' + date, 'items|' + date, 'checkin|' + date];
   if (prev) paths.push('items|' + prev);
   paths.forEach(function (p) {
     var parts = p.split('|');
@@ -132,7 +132,7 @@ function ready(date) {
   var keys = ['settings', 'blocks', 'layout', 'days', 'tool', 'picked', 'meta', 'links', 'timetable'];
   for (var i = 0; i < keys.length; i++) if (!globalLoaded[keys[i]]) return false;
   var prev = prevSchoolDay(date);
-  return ('records|' + date) in dayCache && ('leave|' + date) in dayCache && ('items|' + date) in dayCache &&
+  return ('records|' + date) in dayCache && ('leave|' + date) in dayCache && ('items|' + date) in dayCache && ('checkin|' + date) in dayCache &&
     (!prev || ('items|' + prev) in dayCache);
 }
 
@@ -271,10 +271,12 @@ function buildState(date) {
       var v = r.seats ? r.seats[n] : null;
       seats.push(STATUS_LIST.indexOf(v) >= 0 ? v : '未交');
     }
-    return { row: aid, title: r.title || '', seats: seats, order: r.order || 0 };
+    return { row: aid, title: r.title || '', seats: seats, order: r.order || 0, src: r.src || '' };
   }).sort(function (a, b) { return a.order - b.order; });
   var lv = dayCache['leave|' + date] || {};
   var leave = Object.keys(lv).map(Number).filter(function (n) { return n >= 1 && n <= st.size; }).sort(function (a, b) { return a - b; });
+  var ck = dayCache['checkin|' + date] || {};
+  var checkin = Object.keys(ck).map(Number).filter(function (n) { return n >= 1 && n <= st.size && st.skip.indexOf(n) < 0; }).sort(function (a, b) { return a - b; });
   var picked = cache.picked && cache.picked.date === date && Array.isArray(cache.picked.seats) ? cache.picked.seats : [];
   var base = location.href.split('?')[0].split('#')[0];
   return {
@@ -290,6 +292,7 @@ function buildState(date) {
     weekStart: st.weekStart,
     timetable: timetable(),
     leave: leave,
+    checkin: checkin,
     layout: layoutFor(st.size),
     blocks: blockList(),
     items: itemsOf(date),
@@ -374,6 +377,37 @@ var API = {
     if (!newTitle) throw new Error('作業名稱不能空白。');
     needRecord(date, aid);
     return dref('records/' + date + '/' + aid + '/title').set(newTitle).then(function () { return touch(oldTitle + ' 改名為 ' + newTitle); });
+  },
+  /* ---------- 學生自己交聯絡簿：在大螢幕點座號報到，老師確認後才記為已交 ---------- */
+  checkIn: function (date, seat) {
+    checkDate(date);
+    seat = parseInt(seat, 10);
+    if (!(seat >= 1 && seat <= sizeNow()) || isSkip(seat)) throw new Error('沒有這個座號。');
+    return dref('checkin/' + date + '/' + seat).set(true).then(function () { return touch(seat + ' 號報到：交聯絡簿'); });
+  },
+  cancelCheckIn: function (date, seat) {
+    return dref('checkin/' + date + '/' + seat).remove().then(function () { return touch('取消 ' + seat + ' 號的聯絡簿報到'); });
+  },
+  /** 把報到的座號記到當天「聯絡簿」卡片為已交（沒有這張卡就自動建立），並清掉報到標記 */
+  confirmCheckIn: function (date) {
+    checkDate(date);
+    var seats = Object.keys(dayCache['checkin|' + date] || {}).map(Number).filter(function (n) { return n >= 1 && !isSkip(n); });
+    if (!seats.length) return Promise.resolve();
+    var recs = dayCache['records|' + date] || {}, aid = null;
+    Object.keys(recs).forEach(function (k) { if (recs[k] && recs[k].src === 'checkin') aid = k; });
+    var up = {};
+    if (!aid) {
+      aid = dref('records/' + date).push().key;
+      up['records/' + date + '/' + aid + '/title'] = '聯絡簿';
+      up['records/' + date + '/' + aid + '/order'] = 0;
+      up['records/' + date + '/' + aid + '/src'] = 'checkin';
+    }
+    var cur = (recs[aid] && recs[aid].seats) || {};
+    seats.forEach(function (n) {
+      if (!cur[n] || cur[n] === '未交') up['records/' + date + '/' + aid + '/seats/' + n] = '已交';
+      up['checkin/' + date + '/' + n] = null;
+    });
+    return dref().update(up).then(function () { return touch('確認 ' + seats.length + ' 位交聯絡簿'); });
   },
   deleteAssignment: function (date, aid, title) {
     // 聯絡簿的連動紀錄保留，卡片才不會在下次打開時被重新建立
