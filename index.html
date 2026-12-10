@@ -281,7 +281,7 @@
   .ck-head .ck-sum{margin-left:auto;display:flex;align-items:center;gap:.4rem}
   .ck-dot{display:inline-block;width:.9rem;height:.9rem;border-radius:.25rem;vertical-align:-.1rem}
   .ck-dot.wait{background:#F2B84B}.ck-dot.ok{background:#1F6B4F}
-  .ck-seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.1rem,1fr));gap:.4rem}
+  .ck-seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(2.4rem,1fr));gap:.35rem}
   .ck-seat{height:2.9rem;border-radius:.6rem;border:2px solid var(--line2);background:#fff;font-size:1.35rem;font-weight:900;color:var(--ink);cursor:pointer;padding:0;font-variant-numeric:tabular-nums}
   .ck-seat:active{transform:scale(.94)}
   .ck-seat.wait{background:#F2B84B;border-color:#F2B84B;color:#3D2A00}
@@ -292,12 +292,17 @@
   .ck-chips{display:flex;flex-wrap:wrap;gap:6px}
   .ck-chip{height:36px;padding:0 10px;border-radius:10px;border:1px solid #E5C987;background:#fff;font-size:15px;font-weight:800;color:#5A3D00;cursor:pointer}
   .dd-portrait .ck-seats{grid-template-columns:repeat(6,1fr)}
+  .dd-col{display:contents}
+  .dd-rows.two{flex-direction:row;gap:1rem}
+  .dd-rows.two .dd-col{display:flex;flex-direction:column;gap:.7rem;flex:1 1 0;min-width:0;min-height:0}
+  .dd-rows.two .dd-label{width:9.5vw;letter-spacing:.02em;padding:.3rem .4rem}
+  .dd-rows.two .dd-list{padding:.4rem 1.1rem}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261209a"></script>
+<script src="data.js?v=20261210a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -935,8 +940,13 @@ function renderDiaryScreen() {
   var blocks = state.blocks.filter(function (b) { return b.show; });
   if (!state.items.length || !blocks.length) return h + '<div class="d-off"><h2>' + (isToday ? '今天的聯絡簿還沒有內容' : '這一天沒有聯絡簿內容') + '</h2><p>' + (isToday ? '老師填寫後，這裡會自動出現。' : '按左右箭頭查看其他天') + '</p></div>' + checkinStrip() + '</div>';
 
-  h += '<div class="dd-rows">';
-  blocks.forEach(function (b) {
+  // 依項目數把科目分成前後兩組（保持原本順序），讓兩欄高度接近；單欄時兩組外框不佔版面
+  var wts = blocks.map(function (b) { var n = state.items.filter(function (it) { return it.block === b.name; }).length; return n ? n + 0.8 : 0.55; });
+  var total = wts.reduce(function (s, w) { return s + w; }, 0), acc = 0, split = 1, best = Infinity;
+  for (var si = 1; si < blocks.length; si++) { acc += wts[si - 1]; var df = Math.abs(total - 2 * acc); if (df < best) { best = df; split = si; } }
+  h += '<div class="dd-rows"><div class="dd-col">';
+  blocks.forEach(function (b, bi) {
+    if (bi === split) h += '</div><div class="dd-col">';
     var items = state.items.filter(function (it) { return it.block === b.name; });
     var weight = items.length ? items.length + 0.8 : 0.55;
     h += '<section class="dd-row" style="flex:' + weight + ' 1 0"><div class="dd-label" style="background:' + b.color + '"><span>' + esc(b.name).replace(/[・、\/]/g, '$&<wbr>') + '</span></div>' +
@@ -950,7 +960,7 @@ function renderDiaryScreen() {
     });
     h += '</ol></div></section>';
   });
-  return h + '</div>' + checkinStrip() + '</div>';
+  return h + '</div></div>' + checkinStrip() + '</div>';
 }
 
 /* ---------- 學生交聯絡簿報到：大螢幕聯絡簿畫面最下方的座號列 ---------- */
@@ -1003,6 +1013,20 @@ function fitDiary() {
     return;
   }
   root.style.fontSize = (window.innerHeight / 54 * Math.max(userZoom, 0.8)).toFixed(2) + 'px';
+  // 單欄與兩欄各排一次，取「最小字級」較大的那一種（兩欄要明顯較大才採用）
+  var rowsEl = document.querySelector('.dd-rows');
+  if (!rowsEl) return fitDiaryRows();
+  var cols = rowsEl.querySelectorAll('.dd-col').length;
+  rowsEl.classList.remove('two');
+  var one = fitDiaryRows();
+  if (cols < 2) return;
+  rowsEl.classList.add('two');
+  var two = fitDiaryRows();
+  if (two < one * 1.12) { rowsEl.classList.remove('two'); fitDiaryRows(); }
+}
+/* 在目前的欄位配置下，替每個科目找出最大字級；回傳所有科目中最小的作業字級 */
+function fitDiaryRows() {
+  var minFont = Infinity;
   var cap = { '自動': 0.07, '大': 0.055, '中': 0.045, '小': 0.035 };
   // 科目名稱：在色塊內盡量放大（最大約為畫面高度的 9%），名稱長的會自動換行或縮小
   var labels = document.querySelectorAll('.dd-label');
@@ -1030,7 +1054,9 @@ function fitDiary() {
       for (var k = 0; k < 14; k++) { var mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
     }
     box.style.fontSize = Math.floor(lo * 0.97) + 'px';
+    if (box.querySelector('.dd-text')) minFont = Math.min(minFont, lo);
   }
+  return minFont === Infinity ? 0 : minFont;
 }
 
 /* ---------- 畫面繪製 ---------- */
