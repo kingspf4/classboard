@@ -290,6 +290,7 @@
   .ck-panel{background:#FFF7E6;border:1px solid #F2D9A6;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
   .ck-panel b{font-size:16px}.ck-panel small{display:block;color:var(--muted);font-size:12px}
   .ck-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .ck-chip.done{background:#E8F3EE;border-color:#B9D9C9;color:#1F6B4F}
   .ck-chip{height:36px;padding:0 10px;border-radius:10px;border:1px solid #E5C987;background:#fff;font-size:15px;font-weight:800;color:#5A3D00;cursor:pointer}
   .dd-portrait .ck-seats{grid-template-columns:repeat(6,1fr)}
   .dd-col{display:contents}
@@ -302,7 +303,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261210a"></script>
+<script src="data.js?v=20261215a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -423,6 +424,10 @@ function refresh() {
   if (!r.skip) r.skip = [];
   if (!r.count) r.count = r.size - r.skip.length;
   if (!r.timetable) r.timetable = [];
+  if (!r.checkin) r.checkin = [];
+  // 「聯絡簿」報到卡不放在作業欄位：從作業清單拿出來，只在報到區顯示
+  r.checkinCard = null;
+  r.assignments = r.assignments.filter(function (a) { if (a.src === 'checkin') { r.checkinCard = a; return false; } return true; });
   markFresh(state, r);
   state = r;
   render();
@@ -964,7 +969,7 @@ function renderDiaryScreen() {
 }
 
 /* ---------- 學生交聯絡簿報到：大螢幕聯絡簿畫面最下方的座號列 ---------- */
-function checkinCard() { return state.assignments.filter(function (a) { return a.src === 'checkin'; })[0] || null; }
+function checkinCard() { return state.checkinCard || null; }
 function checkinStrip() {
   if (!state || date !== todayStr() || state.day.type === '停課') return '';
   var card = checkinCard(), h = '';
@@ -990,12 +995,34 @@ function studentCheckIn(n) {
 }
 /* 老師頁：顯示報到名單，確認後記到「聯絡簿」卡片 */
 function checkinPanel() {
-  if (!state.checkin.length) return '';
-  return '<div class="ck-panel"><div><b>聯絡簿報到 ' + state.checkin.length + ' 位</b><small>點座號可取消誤點的報到</small></div>' +
-    '<div class="ck-chips">' + state.checkin.map(function (n) {
-      return '<button class="ck-chip" aria-label="取消 ' + n + ' 號報到" onclick="cancelCheckIn(' + n + ')">' + pad(n) + ' ×</button>';
-    }).join('') + '</div>' +
-    '<button class="btn btn-blue" style="width:100%" onclick="confirmCheckIn()">確認，記為「聯絡簿」已交</button></div>';
+  var card = checkinCard();
+  if (!state.checkin.length && !card) return '';
+  var h = '<div class="ck-panel">';
+  if (state.checkin.length) {
+    h += '<div><b>聯絡簿報到 ' + state.checkin.length + ' 位（待確認）</b><small>點座號可取消誤點的報到</small></div>' +
+      '<div class="ck-chips">' + state.checkin.map(function (n) {
+        return '<button class="ck-chip" aria-label="取消 ' + n + ' 號報到" onclick="cancelCheckIn(' + n + ')">' + pad(n) + ' ×</button>';
+      }).join('') + '</div>' +
+      '<button class="btn btn-blue" style="width:100%" onclick="confirmCheckIn()">確認，記為聯絡簿已交</button>';
+  }
+  if (card) {
+    var done = [], miss = [];
+    for (var n = 1; n <= state.size; n++) {
+      if (state.skip.indexOf(n) >= 0 || state.leave.indexOf(n) >= 0) continue;
+      if (card.seats[n - 1] !== '未交') done.push(n); else if (state.checkin.indexOf(n) < 0) miss.push(n);
+    }
+    h += '<div style="' + (state.checkin.length ? 'border-top:1px solid #F2D9A6;padding-top:10px' : '') + '"><b>聯絡簿已確認 ' + done.length + ' 位</b>' +
+      '<small>還沒交：' + (miss.length ? miss.map(pad).join('、') : '全部交齊') + '</small></div>' +
+      '<details><summary style="font-size:13px;color:var(--muted);cursor:pointer">點座號可改回未交（例如家長沒簽名）</summary><div class="ck-chips" style="margin-top:8px">' +
+      done.map(function (n) {
+        return '<button class="ck-chip done" aria-label="把 ' + n + ' 號改回未交" onclick="uncheckDiary(' + n + ')">' + pad(n) + ' ↺</button>';
+      }).join('') + '</div></details>';
+  }
+  return h + '</div>';
+}
+function uncheckDiary(n) {
+  var card = checkinCard(); if (!card) return;
+  write('setStatus', [date, card.row, card.title, n, '未交'], n + ' 號的聯絡簿改回未交');
 }
 function cancelCheckIn(n) { write('cancelCheckIn', [date, n], '已取消 ' + n + ' 號的報到'); }
 function confirmCheckIn() { var k = state.checkin.length; write('confirmCheckIn', [date], '已將 ' + k + ' 位記為「聯絡簿」已交'); }
