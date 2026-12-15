@@ -303,7 +303,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261215a"></script>
+<script src="data.js?v=20261215b"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -541,6 +541,25 @@ function renameAssignment(ai) {
   var a = state.assignments[ai];
   var name = prompt('修改作業名稱：', a.title);
   if (name && name.trim() && name.trim() !== a.title) write('renameAssignment', [date, a.row, a.title, name.trim()]);
+}
+function openMoveAssignment(ai) {
+  var a = state.assignments[ai]; if (!a) return;
+  var def = nextSchoolDay(date);
+  openModal('<h2>把「' + esc(a.title) + '」移到別日</h2>' +
+    '<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.7">整張卡片連同每位學生目前的繳交狀態一起搬過去，原本這一天就不會再有這張卡。</p>' +
+    '<label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700;color:var(--muted)">移到哪一天' +
+      '<input id="move-date" type="date" value="' + def + '" style="height:48px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;font-size:17px;color:var(--ink)"></label>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button class="btn btn-line" onclick="document.getElementById(\'move-date\').value=\'' + prevSchoolDay(date) + '\'">前一個上課日</button>' +
+      '<button class="btn btn-line" onclick="document.getElementById(\'move-date\').value=\'' + nextSchoolDay(date) + '\'">下一個上課日</button></div>' +
+    '<div class="dialog-actions"><button class="btn btn-line" onclick="closeModal()">取消</button>' +
+    '<button class="btn btn-blue" onclick="doMoveAssignment(' + ai + ')">移動</button></div>');
+}
+function doMoveAssignment(ai) {
+  var a = state.assignments[ai], to = document.getElementById('move-date').value;
+  if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(to)) { toast('請選擇日期'); return; }
+  closeModal();
+  write('moveAssignment', [date, a.row, a.title, to], '已移到 ' + niceDate(to) + ' ' + weekday(to));
 }
 function deleteAssignment(ai) {
   var a = state.assignments[ai];
@@ -1242,6 +1261,7 @@ function renderTeacher() {
       countsHtml(c, 'counts') +
       '<div class="card-tools"><button class="small" onclick="allSubmitted(' + ai + ')">全班標記已交</button>' +
       '<button class="small" onclick="renameAssignment(' + ai + ')">改名稱</button>' +
+      '<button class="small" onclick="openMoveAssignment(' + ai + ')">移到別日</button>' +
       '<button class="small danger" onclick="deleteAssignment(' + ai + ')">刪除</button></div>' +
       '</section>';
   });

@@ -409,6 +409,23 @@ var API = {
     });
     return dref().update(up).then(function () { return touch('確認 ' + seats.length + ' 位交聯絡簿'); });
   },
+  /** 把一張作業卡（含每位學生的繳交狀態）整張搬到另一天；聯絡簿「批」的連動紀錄也跟著改日期 */
+  moveAssignment: function (date, aid, title, newDate) {
+    checkDate(date); checkDate(newDate);
+    if (newDate === date) throw new Error('選的日期和原本一樣。');
+    var rec = (dayCache['records|' + date] || {})[aid];
+    if (!rec) throw new Error('找不到這張作業卡，請重新整理。');
+    var copy = JSON.parse(JSON.stringify(rec));
+    copy.order = serverNow();
+    var up = {};
+    up['records/' + newDate + '/' + aid] = copy;
+    up['records/' + date + '/' + aid] = null;
+    var links = cache.links || {};
+    Object.keys(links).forEach(function (k) {
+      if (links[k] && links[k].aid === aid) up['links/' + k + '/due'] = newDate;
+    });
+    return dref().update(up).then(function () { return touch('「' + title + '」移到 ' + newDate); });
+  },
   deleteAssignment: function (date, aid, title) {
     // 聯絡簿的連動紀錄保留，卡片才不會在下次打開時被重新建立
     return dref('records/' + date + '/' + aid).remove().then(function () { return touch('刪除作業：' + title); });
