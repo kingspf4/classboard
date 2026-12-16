@@ -559,6 +559,15 @@ var API = {
       return on ? '' : unlinkCard(id);
     }).then(function (warning) { return { warning: warning }; });
   },
+  /** 讀取某一天的聯絡簿項目（只讀一次，給「參考之前的聯絡簿」用） */
+  getDiaryItems: function (date) {
+    checkDate(date);
+    return dref('items/' + date).once('value').then(function (s) {
+      var v = s.val() || {};
+      return Object.keys(v).map(function (k) { return { id: k, block: v[k].block, text: v[k].text || '', order: v[k].order || 0 }; })
+        .sort(function (a, b) { return a.order - b.order; });
+    });
+  },
   copyDiary: function (fromDate, toDate) {
     checkDate(fromDate); checkDate(toDate);
     return Promise.all([dref('items/' + fromDate).once('value'), dref('items/' + toDate).once('value')]).then(function (s) {

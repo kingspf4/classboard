@@ -298,12 +298,29 @@
   .dd-rows.two .dd-col{display:flex;flex-direction:column;gap:.7rem;flex:1 1 0;min-width:0;min-height:0}
   .dd-rows.two .dd-label{width:9.5vw;letter-spacing:.02em;padding:.3rem .4rem}
   .dd-rows.two .dd-list{padding:.4rem 1.1rem}
+  .ref-box{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+  .ref-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 14px;border:0;background:none;font-size:16px;font-weight:800;color:var(--ink);cursor:pointer;text-align:left}
+  .ref-head small{font-size:13px;font-weight:600;color:var(--muted)}
+  .ref-head[aria-expanded="true"]{border-bottom:1px solid var(--line)}
+  .ref-nav{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px 4px}
+  .ref-arrow{width:40px;height:40px;border-radius:10px;border:1px solid var(--line2);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .ref-arrow:disabled{opacity:.35}
+  .ref-date{position:relative;font-size:16px;font-weight:800;padding:0 6px;cursor:pointer}
+  .ref-date input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .ref-empty{margin:8px 14px 14px;color:var(--muted);font-size:14px}
+  .ref-block{padding:6px 14px 8px}
+  .ref-block b{font-size:14px}
+  .ref-block ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+  .ref-block li{display:flex;align-items:center;gap:8px;font-size:15px;min-height:36px}
+  .ref-block li span{flex:1;min-width:0}
+  .ref-block em{font-style:normal;font-size:12px;color:var(--muted)}
+  .ref-add{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid var(--line2);background:#F2F3F5;font-size:18px;font-weight:800;color:var(--ink);cursor:pointer}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261215b"></script>
+<script src="data.js?v=20261216a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -779,6 +796,7 @@ function renderDiaryEditor() {
   h += '<button class="btn btn-blue" style="width:100%;margin-bottom:12px" onclick="openDiaryImage()">產生家長版圖片</button>';
   h += '<div class="due-strip">這一天勾選 <span class="grade" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:24px;background:var(--sub);border-color:var(--sub);color:#fff;font-size:13px;vertical-align:middle">批</span> 的作業，會在 <b>' +
     (state.dueOn ? shortDate(state.dueOn) : '下一個上課日') + '</b> 自動出現在繳交看板。點文字可以修改。</div>';
+  h += refPanel();
   var known = {};
   state.blocks.forEach(function (b, bi) {
     known[b.name] = true;
@@ -844,6 +862,48 @@ function toggleGrade(id) {
   render();
   write('setDiaryGrade', [id, it.grade], it.grade ? '「' + it.text + '」設為要批改' : '「' + it.text + '」設為不批改');
 }
+
+/* ---------- 登打聯絡簿時參考之前的內容：可切換日期，點「＋」直接加到正在編輯的這一天 ---------- */
+var refOpen = false, refDate = '', refItems = null, refFor = '';
+function refPanel() {
+  if (refFor !== date) { refFor = date; refDate = prevSchoolDay(date); refItems = null; }
+  var h = '<section class="ref-box"><button class="ref-head" aria-expanded="' + refOpen + '" onclick="toggleRef()">' +
+    '<span>參考之前的聯絡簿</span><small>' + (refOpen ? '收起' : shortDate(refDate) + '，點開查看') + '</small></button>';
+  if (!refOpen) return h + '</section>';
+  if (refItems === null) loadRef();
+  h += '<div class="ref-nav"><button class="ref-arrow" aria-label="再往前一個上課日" onclick="refStep(-1)">' + ICON.left + '</button>' +
+    '<label class="ref-date">' + niceDate(refDate) + ' ' + weekday(refDate) +
+      '<input type="date" aria-label="選擇要參考的日期" value="' + refDate + '" onchange="refPick(this.value)"></label>' +
+    '<button class="ref-arrow" aria-label="往後一個上課日" onclick="refStep(1)"' + (nextSchoolDay(refDate) >= date ? ' disabled' : '') + '>' + ICON.right + '</button></div>';
+  if (refItems === null) return h + '<p class="ref-empty">讀取中…</p></section>';
+  if (!refItems.length) return h + '<p class="ref-empty">這一天沒有聯絡簿內容</p></section>';
+  var now = {};
+  state.items.forEach(function (it) { now[it.block + '|' + it.text] = true; });
+  state.blocks.concat([{ name: '' }]).forEach(function (b) {
+    var list = refItems.filter(function (it) { return b.name ? it.block === b.name : !state.blocks.some(function (x) { return x.name === it.block; }); });
+    if (!list.length) return;
+    h += '<div class="ref-block"><b style="color:' + (b.color || 'var(--muted)') + '">' + esc(b.name || '其他') + '</b><ul>';
+    list.forEach(function (it) {
+      var have = now[it.block + '|' + it.text];
+      h += '<li><span>' + esc(it.text) + '</span>' + (b.name ? (have ? '<em>已加入</em>' :
+        '<button class="ref-add" aria-label="把「' + esc(it.text) + '」加到 ' + esc(shortDate(date)) + '" onclick="refAdd(\'' + it.id + '\')">＋</button>') : '') + '</li>';
+    });
+    h += '</ul></div>';
+  });
+  return h + '</section>';
+}
+function toggleRef() { refOpen = !refOpen; render(); }
+function loadRef() {
+  var want = refDate;
+  API.getDiaryItems(want).then(function (list) { if (refDate === want) { refItems = list; render(); } }, function (e) { refItems = []; toast(errMsg(e)); render(); });
+}
+function refStep(dir) { refDate = dir < 0 ? prevSchoolDay(refDate) : nextSchoolDay(refDate); if (refDate >= date) refDate = prevSchoolDay(date); refItems = null; render(); }
+function refPick(v) { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return; refDate = v; refItems = null; render(); }
+function refAdd(id) {
+  var it = (refItems || []).filter(function (x) { return x.id === id; })[0]; if (!it) return;
+  write('addDiaryItem', [date, it.block, it.text], '已加入「' + it.text + '」');
+}
+
 function copyPrev() {
   if (!state.dueFrom) return;
   if (!confirm('把 ' + shortDate(state.dueFrom) + ' 聯絡簿的內容複製到今天？（相同的項目會略過）')) return;
