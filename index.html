@@ -298,29 +298,43 @@
   .dd-rows.two .dd-col{display:flex;flex-direction:column;gap:.7rem;flex:1 1 0;min-width:0;min-height:0}
   .dd-rows.two .dd-label{width:9.5vw;letter-spacing:.02em;padding:.3rem .4rem}
   .dd-rows.two .dd-list{padding:.4rem 1.1rem}
-  .ref-box{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
-  .ref-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 14px;border:0;background:none;font-size:16px;font-weight:800;color:var(--ink);cursor:pointer;text-align:left}
-  .ref-head small{font-size:13px;font-weight:600;color:var(--muted)}
-  .ref-head[aria-expanded="true"]{border-bottom:1px solid var(--line)}
+  .diary-wrap{max-width:1180px;margin:0 auto}
+  .ref-side{background:#fff;border:1px solid var(--line);border-radius:14px;overflow-y:auto;overscroll-behavior:contain}
+  .ref-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 8px 0 14px;font-size:16px;font-weight:800;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:1}
+  .ref-close{width:40px;height:40px;border:0;background:none;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted)}
   .ref-nav{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px 4px}
   .ref-arrow{width:40px;height:40px;border-radius:10px;border:1px solid var(--line2);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .ref-arrow:disabled{opacity:.35}
-  .ref-date{position:relative;font-size:16px;font-weight:800;padding:0 6px;cursor:pointer}
+  .ref-date{position:relative;font-size:16px;font-weight:800;padding:0 6px;cursor:pointer;white-space:nowrap}
   .ref-date input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
   .ref-empty{margin:8px 14px 14px;color:var(--muted);font-size:14px}
   .ref-block{padding:6px 14px 8px}
   .ref-block b{font-size:14px}
   .ref-block ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
   .ref-block li{display:flex;align-items:center;gap:8px;font-size:15px;min-height:36px}
-  .ref-block li span{flex:1;min-width:0}
-  .ref-block em{font-style:normal;font-size:12px;color:var(--muted)}
+  .ref-block li span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .ref-block em{font-style:normal;font-size:12px;color:var(--muted);flex:none}
   .ref-add{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid var(--line2);background:#F2F3F5;font-size:18px;font-weight:800;color:var(--ink);cursor:pointer}
+  /* 電腦：參考區固定在左邊，跟著頁面捲動 */
+  @media (min-width:1000px){
+    .diary-wrap{display:flex;gap:20px;align-items:flex-start;padding:0 16px}
+    .diary-wrap .diary-main{flex:1;min-width:0;margin:0;padding-left:0;padding-right:0}
+    .ref-side{flex:none;width:340px;position:sticky;top:calc(var(--hdr,72px) + 16px);margin-top:16px;max-height:calc(100vh - var(--hdr,72px) - 32px)}
+    .ref-tab,.ref-close{display:none}
+  }
+  /* 手機、平板：左邊的「參考」小標籤，點開從左側滑出，捲動時一直浮在畫面上 */
+  @media (max-width:999px){
+    .ref-side{position:fixed;left:0;top:var(--hdr,72px);bottom:0;width:min(84vw,340px);border-radius:0 14px 14px 0;z-index:14;transform:translateX(-102%);transition:transform .2s;box-shadow:0 10px 40px rgba(20,24,32,.22)}
+    .ref-side.open{transform:none}
+    .ref-tab{position:fixed;left:0;top:45%;z-index:13;writing-mode:vertical-rl;padding:14px 8px;border:0;border-radius:0 12px 12px 0;background:var(--ink);color:#fff;font-size:15px;font-weight:800;letter-spacing:.2em;cursor:pointer;box-shadow:0 4px 14px rgba(20,24,32,.25)}
+    .ref-tab[aria-expanded="true"]{display:none}
+  }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261216a"></script>
+<script src="data.js?v=20261216b"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -792,11 +806,10 @@ function itemById(id) { var r = null; state.items.forEach(function (it) { if (it
 var X_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 function renderDiaryEditor() {
-  var h = '<main class="t-main diary-main">';
+  var h = '<div class="diary-wrap">' + refPanel() + '<main class="t-main diary-main">';
   h += '<button class="btn btn-blue" style="width:100%;margin-bottom:12px" onclick="openDiaryImage()">產生家長版圖片</button>';
   h += '<div class="due-strip">這一天勾選 <span class="grade" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:24px;background:var(--sub);border-color:var(--sub);color:#fff;font-size:13px;vertical-align:middle">批</span> 的作業，會在 <b>' +
     (state.dueOn ? shortDate(state.dueOn) : '下一個上課日') + '</b> 自動出現在繳交看板。點文字可以修改。</div>';
-  h += refPanel();
   var known = {};
   state.blocks.forEach(function (b, bi) {
     known[b.name] = true;
@@ -826,7 +839,7 @@ function renderDiaryEditor() {
     '<button class="btn btn-dark" onclick="copyText(diaryText())">' + ICON.copy + '複製 LINE 通知</button>' +
     '<button class="btn btn-line" onclick="openLayout()">大螢幕版面設定</button>' +
     '<button class="btn btn-line" onclick="setDisplayMode(\'' + (state.displayMode === '聯絡簿' ? '作業看板' : '聯絡簿') + '\')">大螢幕改顯示' + (state.displayMode === '聯絡簿' ? '作業看板' : '聯絡簿') + '</button>' +
-    '</div></main>';
+    '</div></main></div>';
   return h;
 }
 function addItem(bi, qi) {
@@ -867,16 +880,16 @@ function toggleGrade(id) {
 var refOpen = false, refDate = '', refItems = null, refFor = '';
 function refPanel() {
   if (refFor !== date) { refFor = date; refDate = prevSchoolDay(date); refItems = null; }
-  var h = '<section class="ref-box"><button class="ref-head" aria-expanded="' + refOpen + '" onclick="toggleRef()">' +
-    '<span>參考之前的聯絡簿</span><small>' + (refOpen ? '收起' : shortDate(refDate) + '，點開查看') + '</small></button>';
-  if (!refOpen) return h + '</section>';
   if (refItems === null) loadRef();
-  h += '<div class="ref-nav"><button class="ref-arrow" aria-label="再往前一個上課日" onclick="refStep(-1)">' + ICON.left + '</button>' +
+  var h = '<button class="ref-tab" aria-expanded="' + refOpen + '" aria-controls="ref-side" onclick="toggleRef()">參考</button>' +
+    '<aside id="ref-side" class="ref-side' + (refOpen ? ' open' : '') + '" aria-label="參考之前的聯絡簿">' +
+    '<div class="ref-head"><span>參考之前的聯絡簿</span><button class="ref-close" aria-label="收起參考" onclick="toggleRef()">' + X_ICON + '</button></div>' +
+    '<div class="ref-nav"><button class="ref-arrow" aria-label="再往前一個上課日" onclick="refStep(-1)">' + ICON.left + '</button>' +
     '<label class="ref-date">' + niceDate(refDate) + ' ' + weekday(refDate) +
       '<input type="date" aria-label="選擇要參考的日期" value="' + refDate + '" onchange="refPick(this.value)"></label>' +
     '<button class="ref-arrow" aria-label="往後一個上課日" onclick="refStep(1)"' + (nextSchoolDay(refDate) >= date ? ' disabled' : '') + '>' + ICON.right + '</button></div>';
-  if (refItems === null) return h + '<p class="ref-empty">讀取中…</p></section>';
-  if (!refItems.length) return h + '<p class="ref-empty">這一天沒有聯絡簿內容</p></section>';
+  if (refItems === null) return h + '<p class="ref-empty">讀取中…</p></aside>';
+  if (!refItems.length) return h + '<p class="ref-empty">這一天沒有聯絡簿內容</p></aside>';
   var now = {};
   state.items.forEach(function (it) { now[it.block + '|' + it.text] = true; });
   state.blocks.concat([{ name: '' }]).forEach(function (b) {
@@ -890,9 +903,12 @@ function refPanel() {
     });
     h += '</ul></div>';
   });
-  return h + '</section>';
+  return h + '</aside>';
 }
 function toggleRef() { refOpen = !refOpen; render(); }
+function syncHdr() { var hd = document.querySelector('.t-header'); if (hd) document.documentElement.style.setProperty('--hdr', hd.offsetHeight + 'px'); }
+window.addEventListener('resize', syncHdr);
+setInterval(syncHdr, 1000);
 function loadRef() {
   var want = refDate;
   API.getDiaryItems(want).then(function (list) { if (refDate === want) { refItems = list; render(); } }, function (e) { refItems = []; toast(errMsg(e)); render(); });
@@ -1170,9 +1186,12 @@ function render() {
   var app = document.getElementById('app');
   var gate = gateHtml();
   if (gate) { app.innerHTML = gate; return; }
+  var rs = document.getElementById('ref-side'), refScroll = rs ? rs.scrollTop : 0;
   app.innerHTML = VIEW === 'display' ? renderDisplay() + toolOverlay() : renderTeacher();
+  rs = document.getElementById('ref-side'); if (rs) rs.scrollTop = refScroll;
   tick();
   updateSync();
+  syncHdr();
   if (VIEW === 'display') fitAll();
 }
 function isDiaryScreen() { return DIARY_ONLY || (state && state.displayMode === '聯絡簿'); }
