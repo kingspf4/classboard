@@ -31,7 +31,7 @@
   .fresh{outline:5px solid var(--tc);outline-offset:3px}
 
   /* ---------- 教師畫面 ---------- */
-  .t-header{background:var(--surface);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;position:sticky;top:0;z-index:5}
+  .t-header{background:var(--surface);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;position:sticky;top:0;z-index:7}
   .t-title{margin-right:auto;display:flex;flex-direction:column}
   .t-title h1{margin:0;font-size:20px;font-weight:900}
   .t-title span{font-size:13px;color:var(--muted)}
@@ -260,7 +260,7 @@
   .dd-portrait .tt-next,.dd-portrait .tt-left{font-size:1rem !important}
   .menu-btn{margin-left:auto;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);background:#fff;font-size:15px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:6px;cursor:pointer}
   .menu-btn[aria-expanded="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .menu-pop{position:absolute;top:calc(100% - 4px);right:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 120px);overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(20,24,32,.18);padding:6px 0 8px;z-index:20}
+  .menu-pop{position:absolute;top:calc(100% - 4px);right:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - var(--hdr,72px) - 70px);overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(20,24,32,.18);padding:6px 0 8px;z-index:20}
   .menu-sec{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em;padding:12px 16px 4px;border-top:1px solid #EEF0F3}
   .menu-sec:first-child{border-top:0}
   .menu-item{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:46px;justify-content:center;padding:6px 16px;border:0;background:none;text-align:left;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
@@ -329,12 +329,49 @@
     .ref-tab{position:fixed;left:0;top:45%;z-index:13;writing-mode:vertical-rl;padding:14px 8px;border:0;border-radius:0 12px 12px 0;background:var(--ink);color:#fff;font-size:15px;font-weight:800;letter-spacing:.2em;cursor:pointer;box-shadow:0 4px 14px rgba(20,24,32,.25)}
     .ref-tab[aria-expanded="true"]{display:none}
   }
+  .dialog-wide{max-width:760px}
+  .st-hint{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+  .st-wrap{display:flex;flex-direction:column;gap:8px;background:#F2F3F5;border-radius:14px;padding:10px}
+  .st-podium{text-align:center;font-size:13px;font-weight:800;color:var(--muted);background:#E3E5EA;border-radius:8px;padding:4px;letter-spacing:.3em}
+  .st-grid{display:grid;gap:6px}
+  .st-gap{min-height:44px}
+  .st-cell{position:relative;min-height:44px;border-radius:10px;border:2px solid var(--line2);background:#fff;font-size:17px;font-weight:900;color:var(--ink);cursor:pointer;padding:0;font-variant-numeric:tabular-nums}
+  .st-cell.st-empty{color:#9AA0AA;border-style:dashed;font-size:13px;font-weight:700}
+  .st-cell.sel{border-color:#2453C2;background:#E8EEFC;box-shadow:0 0 0 2px #2453C2}
+  .st-cell.locked{border-color:#4A505C;background:#EEF0F3}
+  .st-cell i{position:absolute;top:2px;right:3px;color:#4A505C;line-height:0}
+  .st-cell.boy{border-bottom:5px solid #2453C2}.st-cell.girl{border-bottom:5px solid #C2410C}
+  .st-selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;background:#E8EEFC;border-radius:12px;padding:8px 10px}
+  .st-selbar span{flex:1 1 100%}
+  .st-report{font-size:14px;font-weight:700;color:#1F6B4F;background:#E8F3EE;border-radius:10px;padding:8px 12px;line-height:1.6}
+  .st-report.warn{color:#7A4A00;background:#FFF4D6}
+  .st-dirty{font-size:13px;font-weight:700;color:#7A4A00}
+  .st-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .st-actions .btn:disabled{opacity:.4}
+  .st-sec{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .st-sec summary{font-weight:800;cursor:pointer;font-size:15px}
+  .st-form{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  .st-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+  .st-form input:not([type=checkbox]),.st-form select,.st-form textarea{min-height:44px;border:1px solid var(--line2);border-radius:10px;padding:6px 10px;font-size:16px;color:var(--ink);font-family:inherit}
+  .st-form .st-check{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+  .st-form .st-check input{width:22px;height:22px}
+  .st-hist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .st-hrow{display:flex;align-items:center;gap:8px}.st-hrow span{flex:1;font-weight:700}
+  .seat-ov{position:fixed;inset:0;z-index:12;background:#F2F3F5;display:flex;flex-direction:column;align-items:center;padding:2vh 4vw;box-sizing:border-box}
+  .so-head h1{margin:0;font-size:6vh;font-weight:900;color:#16181D;line-height:1.3}
+  .so-podium{margin:1vh 0;text-align:center;background:#E3E5EA;border-radius:1vh;font-size:2.4vh;font-weight:800;color:#5B616E;letter-spacing:.6em;padding:.6vh 0}
+  .so-grid{display:grid;gap:12px;justify-content:center}
+  .so-cell{border-radius:14%;background:#fff;border:3px solid #16181D;display:flex;align-items:center;justify-content:center;font-weight:900;color:#16181D;font-variant-numeric:tabular-nums}
+  .so-cell.so-empty{border:3px dashed #C9CDD4;background:transparent;grid-column:auto;padding:0;margin:0}
+  .so-cell.rolling{color:#9AA0AA;border-color:#C9CDD4}
+  .so-cell.flip{animation:soflip .45s ease-out}
+  @keyframes soflip{0%{transform:rotateY(90deg) scale(.9);background:#2453C2;color:#fff}100%{transform:none}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261216b"></script>
+<script src="data.js?v=20261221a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -499,6 +536,7 @@ function fmtTime(ms) {
   return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60);
 }
 function tick() {
+  if (VIEW === 'display') seatTick();
   if (!state || !state.tool) return;
   var t = state.tool;
   if (t.type === 'timer') {
@@ -739,6 +777,205 @@ function toolOverlay() {
       '<div class="d-tool-big" id="pick-num">' + pad(t.seat) + '</div><div class="d-tool-sub">號</div></div></div>';
   }
   return '';
+}
+
+
+/* ==================== 換座位（老師手機） ====================
+   點兩個座位互換；選一個座位按「鎖定」，抽座位時它固定不動。
+   條件只存在老師這邊，大螢幕只會看到座號。 */
+var seatDraft = null, seatSel = null, seatView = 'student', seatRep = null, seatDirty = false, seatRules = null;
+var LOCK_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function openSeating() {
+  seatDraft = JSON.parse(JSON.stringify(seatGrid()));
+  var r = (state.seating && state.seating.rules) || {};
+  seatRules = {
+    front: r.front || [], frontRows: r.frontRows || 2, apart: r.apart || [],
+    avoidPrev: r.avoidPrev !== false, plum: !!r.plum, boys: r.boys || [], fixed: r.fixed || {}
+  };
+  seatSel = null; seatRep = null; seatDirty = false;
+  openModal('<div id="seat-body"></div>');
+  var dlg = document.querySelector('#modal .dialog'); if (dlg) dlg.classList.add('dialog-wide');
+  seatRender();
+}
+function seatCell(r, c) { return seatDraft[r] ? seatDraft[r][c] : 0; }
+function seatLockedAt(r, c) {
+  var n = seatCell(r, c); return n > 0 && seatRules.fixed[n] === r + ',' + c;
+}
+function seatRender() {
+  var box = document.getElementById('seat-body'); if (!box) return;
+  seatCollect();   // 先保留條件欄位裡剛打的字，再重畫
+  var openSecs = [].map.call(box.querySelectorAll('details'), function (x) { return x.open; });
+  var rows = seatDraft.length, cols = 0;
+  seatDraft.forEach(function (row) { cols = Math.max(cols, row.length); });
+  var order = []; for (var r = 0; r < rows; r++) order.push(r);
+  var corder = []; for (var c = 0; c < cols; c++) corder.push(c);
+  if (seatView === 'teacher') { order.reverse(); corder.reverse(); }
+  var grid = '';
+  order.forEach(function (r) {
+    corder.forEach(function (c) {
+      var v = seatCell(r, c), key = r + ',' + c;
+      if (!v) { grid += '<div class="st-gap" aria-hidden="true"></div>'; return; }
+      var cls = 'st-cell' + (v < 0 ? ' st-empty' : '') + (seatSel === key ? ' sel' : '') + (seatLockedAt(r, c) ? ' locked' : '') +
+        (v > 0 && seatRules.plum ? (seatRules.boys.indexOf(v) >= 0 ? ' boy' : ' girl') : '');
+      grid += '<button class="' + cls + '" onclick="seatTap(' + r + ',' + c + ')" aria-label="' + (v > 0 ? v + ' 號' : '空桌') + (seatLockedAt(r, c) ? '，已鎖定' : '') + '">' +
+        (v > 0 ? pad(v) : '空') + (seatLockedAt(r, c) ? '<i>' + LOCK_SVG + '</i>' : '') + '</button>';
+    });
+  });
+  var podium = '<div class="st-podium">講台</div>';
+  var selInfo = '';
+  if (seatSel) {
+    var p = seatSel.split(','), sv = seatCell(+p[0], +p[1]);
+    selInfo = '<div class="st-selbar"><span>已選 <b>' + (sv > 0 ? pad(sv) + ' 號' : '空桌') + '</b>，再點另一個座位就會互換</span>' +
+      (sv > 0 ? '<button class="btn btn-line" onclick="seatToggleLock()">' + (seatLockedAt(+p[0], +p[1]) ? '解除鎖定' : '鎖定在這裡') + '</button>' : '') +
+      '<button class="btn btn-line" onclick="seatSel=null;seatRender()">取消</button></div>';
+  }
+  var showing = state.seating && state.seating.show;
+  var rep = '';
+  if (seatRep) {
+    var msgs = [];
+    if (seatRep.frontMiss.length) msgs.push('前排名單沒排到前排：' + seatRep.frontMiss.map(pad).join('、'));
+    if (seatRep.apart.length) msgs.push('不能相鄰但仍相鄰：' + seatRep.apart.join('；'));
+    if (seatRep.prev.length) msgs.push('和上次相同的鄰座 ' + seatRep.prev.length + ' 組');
+    if (seatRules.plum && seatRep.plum) msgs.push('梅花座有 ' + seatRep.plum + ' 處同性別相鄰');
+    rep = '<div class="st-report' + (msgs.length ? ' warn' : '') + '">' + (msgs.length ? msgs.map(esc).join('<br>') : '條件全部符合') + '</div>';
+  }
+  var hist = (state.seating && state.seating.history) || {};
+  var hk = Object.keys(hist).sort(function (a, b) { return (hist[b].at || 0) - (hist[a].at || 0); });
+  var R = seatRules;
+  box.innerHTML = '<h2 style="margin:0">換座位</h2>' +
+    '<p class="st-hint">點兩個座位就能互換；選一個座位後按「鎖定在這裡」，抽座位時它會固定不動。條件只有老師看得到，大螢幕只顯示座號。</p>' +
+    '<div class="seg" role="group" aria-label="視角" style="align-self:flex-start">' +
+      '<button aria-pressed="' + (seatView === 'student') + '" onclick="seatView=\'student\';seatRender()">學生視角</button>' +
+      '<button aria-pressed="' + (seatView === 'teacher') + '" onclick="seatView=\'teacher\';seatRender()">老師視角</button></div>' +
+    '<div class="st-wrap">' + (seatView === 'student' ? podium : '') +
+      '<div class="st-grid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + grid + '</div>' +
+      (seatView === 'teacher' ? podium : '') + '</div>' +
+    selInfo + rep +
+    (seatDirty ? '<div class="st-dirty">這是預覽，還沒套用到看板</div>' : '') +
+    '<div class="st-actions">' +
+      '<button class="btn btn-dark" onclick="seatDraw()">抽座位</button>' +
+      '<button class="btn btn-blue" onclick="seatApply(true)"' + (seatDirty ? '' : ' disabled') + '>大螢幕揭曉並套用</button>' +
+      '<button class="btn btn-line" onclick="seatApply(false)"' + (seatDirty ? '' : ' disabled') + '>只套用，不揭曉</button>' +
+      (showing ? '<button class="btn btn-line" onclick="seatShow(false)">關閉大螢幕座位表</button>'
+               : '<button class="btn btn-line" onclick="seatShow(true)">在大螢幕顯示目前座位</button>') +
+    '</div>' +
+    '<details class="st-sec"><summary>條件設定（只有老師看得到）</summary><div class="st-form">' +
+      '<label>指定坐前排的座號<input id="sr-front" inputmode="numeric" placeholder="例如 3 15 22" value="' + esc(R.front.join(' ')) + '"></label>' +
+      '<label>「前排」指前幾排<select id="sr-rows">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === +R.frontRows ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
+      '<label>不能相鄰（一行一組，例如：3 17）<textarea id="sr-apart" rows="3">' + esc(R.apart.map(function (p) { return p.join(' '); }).join('\n')) + '</textarea></label>' +
+      '<label class="st-check"><input type="checkbox" id="sr-prev"' + (R.avoidPrev ? ' checked' : '') + '>避開上次的鄰座（盡量不和上次坐旁邊的人再相鄰）</label>' +
+      '<label class="st-check"><input type="checkbox" id="sr-plum"' + (R.plum ? ' checked' : '') + '>梅花座（男女交錯）</label>' +
+      '<label>男生的座號（梅花座用，沒列到的視為女生）<input id="sr-boys" inputmode="numeric" placeholder="例如 1 2 5 7" value="' + esc(R.boys.join(' ')) + '"></label>' +
+      '<p class="st-hint">已鎖定的座位：' + (Object.keys(R.fixed).length ? Object.keys(R.fixed).map(function (n) { return pad(+n); }).join('、') : '無') + '</p>' +
+      '<button class="btn btn-line" onclick="seatSaveRules(true)">儲存條件</button>' +
+    '</div></details>' +
+    '<details class="st-sec"><summary>歷史紀錄（' + hk.length + '）</summary><div class="st-hist">' +
+      (hk.length ? hk.map(function (k) {
+        var d = new Date(hist[k].at);
+        return '<div class="st-hrow"><span>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '</span>' +
+          '<button class="btn btn-line" onclick="seatLoad(\'' + k + '\')">載入預覽</button>' +
+          '<button class="btn btn-line" onclick="seatDelHist(\'' + k + '\')">刪除</button></div>';
+      }).join('') : '<p class="st-hint">套用過的座位會記在這裡，可以載入後再套用。</p>') +
+    '</div></details>' +
+    '<div class="dialog-actions"><button class="btn btn-line" onclick="closeModal()">關閉</button></div>';
+  [].forEach.call(box.querySelectorAll('details'), function (x, i) { if (openSecs[i]) x.open = true; });
+}
+function seatTap(r, c) {
+  var key = r + ',' + c;
+  if (!seatSel) { seatSel = key; seatRender(); return; }
+  if (seatSel === key) { seatSel = null; seatRender(); return; }
+  var p = seatSel.split(','), a = seatCell(+p[0], +p[1]), b = seatCell(r, c);
+  seatDraft[+p[0]][+p[1]] = b; seatDraft[r][c] = a;
+  // 鎖定跟著學生走
+  if (a > 0 && seatRules.fixed[a]) seatRules.fixed[a] = key;
+  if (b > 0 && seatRules.fixed[b]) seatRules.fixed[b] = seatSel;
+  seatSel = null; seatDirty = true; seatRep = seatReport(seatDraft, seatCollect());
+  seatRender();
+}
+function seatToggleLock() {
+  var p = seatSel.split(','), n = seatCell(+p[0], +p[1]);
+  if (!(n > 0)) return;
+  if (seatRules.fixed[n] === seatSel) delete seatRules.fixed[n]; else seatRules.fixed[n] = seatSel;
+  seatSel = null; seatSaveRules(false); seatRender();
+}
+function nums(s) { return String(s || '').split(/[\s,，、]+/).map(function (x) { return parseInt(x, 10); }).filter(function (n) { return n > 0; }); }
+function seatCollect() {
+  var g = function (id) { return document.getElementById(id); };
+  if (g('sr-front')) {
+    seatRules.front = nums(g('sr-front').value);
+    seatRules.frontRows = parseInt(g('sr-rows').value, 10) || 2;
+    seatRules.apart = g('sr-apart').value.split('\n').map(nums).filter(function (p) { return p.length >= 2; }).map(function (p) { return [p[0], p[1]]; });
+    seatRules.avoidPrev = g('sr-prev').checked;
+    seatRules.plum = g('sr-plum').checked;
+    seatRules.boys = nums(g('sr-boys').value);
+  }
+  return seatRules;
+}
+function seatSaveRules(withToast) {
+  var r = seatCollect();
+  write('saveSeatRules', [JSON.parse(JSON.stringify(r))], withToast ? '條件已儲存' : '');
+}
+function seatDraw() {
+  var r = seatCollect();
+  var res;
+  try { res = seatSolve(r); } catch (e) { toast(errMsg(e)); return; }
+  seatDraft = res.layout; seatRep = res.report; seatSel = null; seatDirty = true;
+  seatSaveRules(false);
+  seatRender();
+}
+function seatApply(show) {
+  if (!seatDraft) return;
+  write('applySeating', [seatDraft, show], show ? '大螢幕正在揭曉新座位' : '新座位已套用到看板');
+  seatDirty = false; seatRep = null;
+  setTimeout(seatRender, 300);
+}
+function seatShow(on) { write('showSeating', [on], on ? '大螢幕顯示目前座位' : '已關閉大螢幕座位表'); setTimeout(seatRender, 300); }
+function seatLoad(k) {
+  var hst = state.seating && state.seating.history && state.seating.history[k];
+  if (!hst) return;
+  seatDraft = JSON.parse(JSON.stringify(hst.layout)); seatDirty = true; seatSel = null; seatRep = seatReport(seatDraft, seatCollect());
+  seatRender(); toast('已載入，按「只套用」或「大螢幕揭曉」才會生效');
+}
+function seatDelHist(k) { write('deleteSeatHistory', [k]); setTimeout(seatRender, 300); }
+
+/* ==================== 大螢幕：新座位揭曉 ==================== */
+var seatOvKey = null;
+function seatOverlay() {
+  var sh = state && state.seating && state.seating.show;
+  if (!sh || !Array.isArray(sh.layout)) { seatOvKey = null; return ''; }
+  if (serverNow() - sh.at > 15 * 60 * 1000) return '';          // 15 分鐘後自動收起
+  var L = sh.layout, rows = L.length, cols = 0;
+  L.forEach(function (r) { cols = Math.max(cols, r.length); });
+  var headH = 0.13 * window.innerHeight, padX = 0.04 * window.innerWidth;
+  var cell = Math.floor(Math.min((window.innerWidth - padX * 2) / cols, (window.innerHeight - headH - 0.1 * window.innerHeight) / rows));
+  var cells = '', idx = 0;
+  L.forEach(function (row) {
+    for (var c = 0; c < cols; c++) {
+      var v = parseInt(row[c], 10) || 0;
+      if (!v) { cells += '<div></div>'; continue; }
+      cells += '<div class="so-cell' + (v < 0 ? ' so-empty' : '') + '" data-n="' + (v > 0 ? v : '') + '" data-i="' + (idx++) + '">' + (v > 0 ? pad(v) : '') + '</div>';
+    }
+  });
+  seatOvKey = sh.at + (sh.anim ? 'a' : '');
+  return '<div class="seat-ov" role="dialog" aria-label="新座位表"><div class="so-head"><h1>' + (sh.anim ? '新座位' : '座位表') + '</h1></div>' +
+    '<div class="so-podium" style="width:' + (cell * cols - 12) + 'px">講台</div>' +
+    '<div class="so-grid" style="grid-template-columns:repeat(' + cols + ',' + (cell - 12) + 'px);grid-auto-rows:' + (cell - 12) + 'px;font-size:' + Math.round(cell * 0.42) + 'px">' + cells + '</div></div>';
+}
+/* 動畫依「揭曉時間」計算：前 2.6 秒座號快速亂跳，之後由前排到後排逐格翻出 */
+function seatTick() {
+  var sh = state && state.seating && state.seating.show;
+  if (!sh || !sh.anim) return;
+  var els = document.querySelectorAll('.so-cell[data-n]');
+  if (!els.length) return;
+  var e = serverNow() - sh.at;
+  var nums = []; for (var k = 0; k < els.length; k++) if (els[k].getAttribute('data-n')) nums.push(+els[k].getAttribute('data-n'));
+  if (e > 2600 + 1800 + 400) { for (var j = 0; j < els.length; j++) { var n0 = els[j].getAttribute('data-n'); if (n0) { els[j].textContent = pad(+n0); els[j].classList.remove('rolling'); } } return; }
+  for (var i = 0; i < els.length; i++) {
+    var n = els[i].getAttribute('data-n'); if (!n) continue;
+    var at = 2600 + (+els[i].getAttribute('data-i')) * (1800 / els.length);
+    if (e < at) { els[i].textContent = pad(nums[Math.floor(Math.random() * nums.length)]); els[i].classList.add('rolling'); }
+    else if (els[i].classList.contains('rolling')) { els[i].textContent = pad(+n); els[i].classList.remove('rolling'); els[i].classList.add('flip'); }
+  }
 }
 
 function setDisplayMode(m) { state.displayMode = m; render(); write('setDisplayMode', [m], '大螢幕已切換為「' + m + '」'); }
@@ -1187,7 +1424,7 @@ function render() {
   var gate = gateHtml();
   if (gate) { app.innerHTML = gate; return; }
   var rs = document.getElementById('ref-side'), refScroll = rs ? rs.scrollTop : 0;
-  app.innerHTML = VIEW === 'display' ? renderDisplay() + toolOverlay() : renderTeacher();
+  app.innerHTML = VIEW === 'display' ? renderDisplay() + toolOverlay() + seatOverlay() : renderTeacher();
   rs = document.getElementById('ref-side'); if (rs) rs.scrollTop = refScroll;
   tick();
   updateSync();
@@ -1268,6 +1505,7 @@ function menuHtml() {
     '<div class="menu-sec">設定</div>' +
     item('班級設定', 'openSettings()', '名稱、座號、空號、週次、座位表') +
     item('課表設定', 'openTimetable()') +
+    item('換座位', 'openSeating()', '抽座位、座位條件、歷史紀錄') +
     '<div class="menu-sec"></div>' +
     item('登出', 'signOut()', esc(authUser && authUser.email ? authUser.email : '')) +
     '</div>';
@@ -1647,8 +1885,8 @@ function ttSave() {
 
 /* ---------- 班級設定（取代原本試算表的「設定」與「座位表」分頁） ---------- */
 function layoutText() {
-  var L = state.layout || [];
-  return L.map(function (r) { return r.map(function (n) { return n ? String(n) : '_'; }).join(' '); }).join('\n');
+  var L = seatGrid();
+  return L.map(function (r) { return r.map(function (n) { return n > 0 ? String(n) : n < 0 ? '空' : '_'; }).join(' '); }).join('\n');
 }
 function openSettings() {
   openModal('<h2>班級設定</h2>' +
@@ -1660,7 +1898,7 @@ function openSettings() {
       '<input id="set-skip" inputmode="numeric" value="' + esc(state.skip.join(' ')) + '" style="height:46px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;font-size:16px;color:var(--ink)"></label>' +
     '<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)">第一週的星期一（週次從這天起算，換學期時修改）' +
       '<input id="set-week" type="date" value="' + esc(state.weekStart) + '" style="height:46px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;font-size:16px;color:var(--ink)"></label>' +
-    '<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)">座位表（第一行是最靠近講台的前排；座號用空格隔開，走道或空位打 _ ）' +
+    '<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)">座位表（第一行是最靠近講台的前排；座號用空格隔開，走道打 _ ，沒人坐的空桌打 空）' +
       '<textarea class="copybox" id="set-layout" style="font-family:ui-monospace,monospace;min-height:150px">' + esc(layoutText()) + '</textarea></label>' +
     '<div class="dialog-actions"><button class="btn btn-line" onclick="closeModal()">取消</button><button class="btn btn-blue" onclick="saveSettingsForm()">儲存</button></div>');
 }
@@ -1672,7 +1910,7 @@ function saveSettingsForm() {
     skip: document.getElementById('set-skip').value.split(/[\s,，、]+/).map(function (x) { return parseInt(x, 10); }).filter(function (n) { return n > 0; })
   };
   var rows = document.getElementById('set-layout').value.split('\n').map(function (line) {
-    return line.trim().split(/[\s,，、]+/).filter(String).map(function (x) { var n = parseInt(x, 10); return n > 0 ? n : 0; });
+    return line.trim().split(/[\s,，、]+/).filter(String).map(function (x) { if (/^(空|x|X|o|O)$/.test(x)) return -1; var n = parseInt(x, 10); return n > 0 ? n : 0; });
   }).filter(function (r) { return r.length; });
   closeModal();
   write('saveSettings', [o]).then(function () { return write('saveLayout', [rows], '班級設定已儲存'); });

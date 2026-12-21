@@ -98,7 +98,7 @@ function startData(db, changed, denied) {
       if (t.val() === null) return dref('timetable').set({ periods: DEFAULT_TIMETABLE, set: true });
     });
   }).then(function () {
-    ['settings', 'blocks', 'layout', 'days', 'tool', 'picked', 'meta', 'links', 'timetable'].forEach(function (k) {
+    ['settings', 'blocks', 'layout', 'days', 'tool', 'picked', 'meta', 'links', 'timetable', 'seating'].forEach(function (k) {
       dref(k).on('value', function (s) {
         cache[k] = s.val();
         globalLoaded[k] = true;
@@ -129,7 +129,7 @@ function watchDay(date) {
 }
 
 function ready(date) {
-  var keys = ['settings', 'blocks', 'layout', 'days', 'tool', 'picked', 'meta', 'links', 'timetable'];
+  var keys = ['settings', 'blocks', 'layout', 'days', 'tool', 'picked', 'meta', 'links', 'timetable', 'seating'];
   for (var i = 0; i < keys.length; i++) if (!globalLoaded[keys[i]]) return false;
   var prev = prevSchoolDay(date);
   return ('records|' + date) in dayCache && ('leave|' + date) in dayCache && ('items|' + date) in dayCache && ('checkin|' + date) in dayCache &&
@@ -224,11 +224,158 @@ function pendingDue(date) {
   return itemsOf(from).filter(function (it) { return it.grade && types[it.block] !== '提醒' && !links[it.id]; });
 }
 
+
+/* ==================== 換座位 ====================
+   座位表 layout 的每一格：座號 = 有人坐的桌子；-1 = 空著的桌子；0 = 走道（沒有桌子）
+   seating = { rules: {...}, history: {key: {at, layout}}, show: {at, anim, layout} } */
+function seatGrid() {
+  var L = Array.isArray(cache.layout) && cache.layout.length ? cache.layout : defaultLayout(sizeNow());
+  var size = sizeNow(), seen = {};
+  return L.map(function (r) {
+    return (Array.isArray(r) ? r : []).map(function (v) {
+      var n = parseInt(v, 10) || 0;
+      if (n > 0 && (n > size || isSkip(n) || seen[n])) return -1;   // 空號、超過人數、重複的座號 → 空桌
+      if (n > 0) seen[n] = true;
+      return n;
+    });
+  });
+}
+/** 所有「有桌子」的位置（座號或 -1），由前排到後排、由左到右 */
+function seatSlots(grid) {
+  var slots = [];
+  grid.forEach(function (row, r) { row.forEach(function (v, c) { if (v !== 0) slots.push({ r: r, c: c }); }); });
+  return slots;
+}
+function seatStudents() {
+  var out = [], size = sizeNow();
+  for (var n = 1; n <= size; n++) if (!isSkip(n)) out.push(n);
+  return out;
+}
+/** 鄰座：同一排左右相鄰、或同一行前後相鄰（中間隔走道就不算） */
+function seatNeighbors(slots) {
+  var at = {};
+  slots.forEach(function (s, i) { at[s.r + ',' + s.c] = i; });
+  return slots.map(function (s) {
+    return [[0, 1], [0, -1], [1, 0], [-1, 0]].map(function (d) { return at[(s.r + d[0]) + ',' + (s.c + d[1])]; })
+      .filter(function (x) { return x !== undefined; });
+  });
+}
+function pairKey(a, b) { return a < b ? a + '-' + b : b + '-' + a; }
+/** 依目前座位表找出每一組鄰座（給「避開上次鄰座」用） */
+function currentNeighborPairs(grid) {
+  var slots = seatSlots(grid), nb = seatNeighbors(slots), pairs = {};
+  slots.forEach(function (s, i) {
+    var a = grid[s.r][s.c];
+    nb[i].forEach(function (j) { var b = grid[slots[j].r][slots[j].c]; if (a > 0 && b > 0) pairs[pairKey(a, b)] = true; });
+  });
+  return pairs;
+}
+/**
+ * 抽座位：固定座位、前排名單是一定要遵守的條件；
+ * 不能相鄰、避開上次鄰座、梅花座盡量做到（用隨機交換慢慢改善，取最好的結果）
+ * opts: { fixed: {座號: 'r,c'}, front: [座號], frontRows: 2, apart: [[a,b]], avoidPrev: bool, plum: bool, boys: [座號] }
+ */
+function seatSolve(opts) {
+  opts = opts || {};
+  var grid = seatGrid(), slots = seatSlots(grid), nb = seatNeighbors(slots);
+  var students = seatStudents();
+  if (students.length > slots.length) throw new Error('座位不夠：有 ' + students.length + ' 位學生，座位表只有 ' + slots.length + ' 個座位。請到「班級設定」的座位表增加座位。');
+  var slotAt = {};
+  slots.forEach(function (s, i) { slotAt[s.r + ',' + s.c] = i; });
+  var frontRows = Math.max(1, Math.min(4, parseInt(opts.frontRows, 10) || 2));
+  var isFrontSlot = slots.map(function (s) { return s.r < frontRows; });
+  var fixed = {}, fixedSlot = {};
+  Object.keys(opts.fixed || {}).forEach(function (k) {
+    var n = parseInt(k, 10), i = slotAt[opts.fixed[k]];
+    if (students.indexOf(n) >= 0 && i !== undefined && fixedSlot[i] === undefined) { fixed[n] = i; fixedSlot[i] = n; }
+  });
+  var front = (opts.front || []).map(Number).filter(function (n) { return students.indexOf(n) >= 0 && fixed[n] === undefined; });
+  var isFront = {}; front.forEach(function (n) { isFront[n] = true; });
+  var freeFront = slots.map(function (s, i) { return i; }).filter(function (i) { return isFrontSlot[i] && fixedSlot[i] === undefined; });
+  if (front.length > freeFront.length) throw new Error('前排只有 ' + freeFront.length + ' 個空位，但指定前排的有 ' + front.length + ' 位。請增加「前幾排」或減少名單。');
+  var boys = {}; (opts.boys || []).forEach(function (n) { boys[parseInt(n, 10)] = true; });
+  var apart = {}; (opts.apart || []).forEach(function (p) { if (p && p.length === 2 && p[0] !== p[1]) apart[pairKey(+p[0], +p[1])] = true; });
+  var prev = opts.avoidPrev ? currentNeighborPairs(grid) : {};
+  var maxRow = 0; slots.forEach(function (s) { maxRow = Math.max(maxRow, s.r); });
+
+  function cost(a) {   // a[slot] = 座號或 0（空桌）
+    var c = 0;
+    for (var i = 0; i < a.length; i++) {
+      var x = a[i];
+      if (!x) { c += (maxRow - slots[i].r) * 2; continue; }          // 空桌盡量留在後排
+      for (var k = 0; k < nb[i].length; k++) {
+        var j = nb[i][k], y = a[j];
+        if (j < i || !y) continue;
+        var pk = pairKey(x, y);
+        if (apart[pk]) c += 1000;
+        if (prev[pk]) c += 30;
+        if (opts.plum && !!boys[x] === !!boys[y]) c += 10;
+      }
+    }
+    return c;
+  }
+  function shuffle(arr) { for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
+  function attempt() {
+    var a = slots.map(function () { return 0; });
+    Object.keys(fixedSlot).forEach(function (i) { a[i] = fixedSlot[i]; });
+    var ff = shuffle(freeFront.slice());
+    front.forEach(function (n, k) { a[ff[k]] = n; });
+    var rest = students.filter(function (n) { return fixed[n] === undefined && !isFront[n]; });
+    var open = shuffle(slots.map(function (s, i) { return i; }).filter(function (i) { return !a[i] && fixedSlot[i] === undefined; }));
+    // 有空桌時，先把空桌放在最後一排，再讓交換慢慢調整
+    open.sort(function (p, q) { return slots[p].r - slots[q].r; });
+    var firstOpen = open.slice(0, rest.length);
+    shuffle(firstOpen).forEach(function (i, k) { a[i] = rest[k]; });
+    var movable = slots.map(function (s, i) { return i; }).filter(function (i) { return fixedSlot[i] === undefined; });
+    var cur = cost(a), T = 40;
+    for (var it = 0; it < 12000 && movable.length > 1; it++) {
+      var i = movable[Math.floor(Math.random() * movable.length)], j = movable[Math.floor(Math.random() * movable.length)];
+      if (i === j || a[i] === a[j]) continue;
+      if ((a[i] && isFront[a[i]] && !isFrontSlot[j]) || (a[j] && isFront[a[j]] && !isFrontSlot[i])) continue;
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+      var nc = cost(a);
+      if (nc <= cur || Math.random() < Math.exp((cur - nc) / T)) cur = nc; else { a[j] = a[i]; a[i] = t; }
+      T = Math.max(0.5, T * 0.9993);
+    }
+    return { a: a, cost: cur };
+  }
+  var best = null;
+  for (var r = 0; r < 4; r++) { var res = attempt(); if (!best || res.cost < best.cost) best = res; if (best.cost === 0) break; }
+  // 組回座位表格式
+  var out = grid.map(function (row) { return row.map(function (v) { return v === 0 ? 0 : -1; }); });
+  slots.forEach(function (s, i) { out[s.r][s.c] = best.a[i] || -1; });
+  return { layout: out, report: seatReport(out, opts) };
+}
+/** 檢查一份座位表符合多少條件（給老師看，大螢幕不顯示） */
+function seatReport(layout, opts) {
+  opts = opts || {};
+  var slots = seatSlots(layout), nb = seatNeighbors(slots);
+  var boys = {}; (opts.boys || []).forEach(function (n) { boys[parseInt(n, 10)] = true; });
+  var apart = {}; (opts.apart || []).forEach(function (p) { if (p && p.length === 2) apart[pairKey(+p[0], +p[1])] = true; });
+  var prev = opts.avoidPrev ? currentNeighborPairs(seatGrid()) : {};
+  var rep = { apart: [], prev: [], plum: 0, frontMiss: [] };
+  var frontRows = Math.max(1, parseInt(opts.frontRows, 10) || 2);
+  slots.forEach(function (s, i) {
+    var x = layout[s.r][s.c];
+    if (x > 0 && (opts.front || []).map(Number).indexOf(x) >= 0 && s.r >= frontRows) rep.frontMiss.push(x);
+    nb[i].forEach(function (j) {
+      if (j < i) return;
+      var y = layout[slots[j].r][slots[j].c];
+      if (!(x > 0 && y > 0)) return;
+      var pk = pairKey(x, y);
+      if (apart[pk]) rep.apart.push(pk.replace('-', ' 和 '));
+      if (prev[pk]) rep.prev.push(pk);
+      if (opts.plum && !!boys[x] === !!boys[y]) rep.plum++;
+    });
+  });
+  return rep;
+}
+
 function defaultLayout(size) {
   var rows = [];
   for (var r = 0; r < Math.ceil(size / 6); r++) {
     var line = [];
-    for (var c = 1; c <= 6; c++) { var n = r * 6 + c; line.push(n <= size && !isSkip(n) ? n : 0); }
+    for (var c = 1; c <= 6; c++) { var n = r * 6 + c; line.push(n <= size ? (isSkip(n) ? -1 : n) : 0); }
     rows.push(line);
   }
   return rows;
@@ -293,6 +440,7 @@ function buildState(date) {
     timetable: timetable(),
     leave: leave,
     checkin: checkin,
+    seating: cache.seating || null,
     layout: layoutFor(st.size),
     blocks: blockList(),
     items: itemsOf(date),
@@ -474,6 +622,29 @@ var API = {
     for (var k = 1; k < out.length; k++) if (out[k].start < out[k - 1].end) throw new Error('「' + out[k - 1].name + '」和「' + out[k].name + '」的時間重疊了。');
     return dref('timetable').set({ periods: out, set: true }).then(function () { return touch('課表已更新'); });
   },
+  /* ---------- 換座位 ---------- */
+  saveSeatRules: function (rules) {
+    return dref('seating/rules').set(rules || null).then(function () { return touch('換座位條件已儲存'); });
+  },
+  /** 套用新座位：存成看板座位表、留歷史紀錄（最多 20 筆），需要時在大螢幕揭曉 */
+  applySeating: function (layout, show) {
+    if (!Array.isArray(layout) || !layout.length) throw new Error('沒有座位表可以套用。');
+    var now = serverNow();
+    var up = { layout: layout };
+    var hid = dref('seating/history').push().key;
+    up['seating/history/' + hid] = { at: now, layout: layout };
+    var hist = (cache.seating && cache.seating.history) || {};
+    var keys = Object.keys(hist).sort(function (a, b) { return (hist[a].at || 0) - (hist[b].at || 0); });
+    while (keys.length >= 20) up['seating/history/' + keys.shift()] = null;
+    up['seating/show'] = show ? { at: now, anim: true, layout: layout } : null;
+    return dref().update(up).then(function () { return touch(show ? '大螢幕揭曉新座位' : '座位表已更新'); });
+  },
+  showSeating: function (on) {
+    var L = seatGrid();
+    return dref('seating/show').set(on ? { at: serverNow(), anim: false, layout: L } : null);
+  },
+  deleteSeatHistory: function (key) { return dref('seating/history/' + key).remove(); },
+
   saveLayout: function (rows) {
     return dref('layout').set(rows && rows.length ? rows : null).then(function () { return touch('座位表已更新'); });
   },
