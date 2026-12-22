@@ -371,7 +371,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261221a"></script>
+<script src="data.js?v=20261222a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -750,11 +750,8 @@ function resetPicked() { write('toolResetPicked', [], '抽籤紀錄已重設'); 
 function closeTool() { write('toolClose', []); }
 
 /* ---------- 大螢幕工具（顯示端） ---------- */
+/* 作業看板一律依座號排序（不跟換座位的座位表連動）；空號留空格，讓每排號碼對齊 */
 function layoutOf() {
-  if (state.layout && state.layout.length) {
-    var cols = state.layout[0].length;
-    return { cols: cols, rows: state.layout.length, cells: [].concat.apply([], state.layout) };
-  }
   var cells = [];
   for (var n = 1; n <= state.size; n++) cells.push(state.skip.indexOf(n) >= 0 ? 0 : n);
   return { cols: 6, rows: Math.ceil(state.size / 6), cells: cells };
@@ -1651,7 +1648,7 @@ function renderDisplay() {
       h += '<div class="d-private">' + barHtml(c, state.count) +
         '<div class="big">' + done + '<span> / ' + eff + ' 人完成</span></div></div>';
     } else {
-      h += (state.layout ? '<div class="d-podium">講台</div>' : '') + '<div class="d-grid">' + L.cells.map(function (n) {
+      h += '<div class="d-grid">' + L.cells.map(function (n) {
         if (!n) return '<div class="seat-gap" aria-hidden="true"></div>';
         var v = seatStatus(a, n - 1);
         return '<div class="seat s-' + KEY[v] + (isFresh(a.title, n) ? ' fresh' : '') + '" role="img" aria-label="' + n + ' 號，' + v + '">' + pad(n) + '</div>';
@@ -1898,7 +1895,7 @@ function openSettings() {
       '<input id="set-skip" inputmode="numeric" value="' + esc(state.skip.join(' ')) + '" style="height:46px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;font-size:16px;color:var(--ink)"></label>' +
     '<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)">第一週的星期一（週次從這天起算，換學期時修改）' +
       '<input id="set-week" type="date" value="' + esc(state.weekStart) + '" style="height:46px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;font-size:16px;color:var(--ink)"></label>' +
-    '<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)">座位表（第一行是最靠近講台的前排；座號用空格隔開，走道打 _ ，沒人坐的空桌打 空）' +
+    '<label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)">座位表（給「換座位」用，作業看板一律依座號排列；第一行是最靠近講台的前排；座號用空格隔開，走道打 _ ，沒人坐的空桌打 空）' +
       '<textarea class="copybox" id="set-layout" style="font-family:ui-monospace,monospace;min-height:150px">' + esc(layoutText()) + '</textarea></label>' +
     '<div class="dialog-actions"><button class="btn btn-line" onclick="closeModal()">取消</button><button class="btn btn-blue" onclick="saveSettingsForm()">儲存</button></div>');
 }
