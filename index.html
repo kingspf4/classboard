@@ -366,12 +366,14 @@
   .so-cell.rolling{color:#9AA0AA;border-color:#C9CDD4}
   .so-cell.flip{animation:soflip .45s ease-out}
   @keyframes soflip{0%{transform:rotateY(90deg) scale(.9);background:#2453C2;color:#fff}100%{transform:none}}
+  .pin-lbl{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+  .pin-lbl input{height:48px;border:1px solid var(--line2);border-radius:10px;padding:0 12px;font-size:18px;color:var(--ink)}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="data.js?v=20261222a"></script>
+<script src="data.js?v=20261223a"></script>
 </head>
 <body>
 <div id="app"><div style="padding:40px;text-align:center;color:#5B616E">載入中…</div></div>
@@ -1503,12 +1505,114 @@ function menuHtml() {
     item('班級設定', 'openSettings()', '名稱、座號、空號、週次、座位表') +
     item('課表設定', 'openTimetable()') +
     item('換座位', 'openSeating()', '抽座位、座位條件、歷史紀錄') +
+    item(pinInfo() ? '更改老師密碼' : '設定老師密碼', 'openPinSetup()', pinInfo() ? '已啟用：打開老師頁要先輸入密碼' : '避免學生在教室電腦打開老師頁') +
+    (pinInfo() ? item('立刻上鎖', 'lockNow()', '離開教室電腦前按一下') : '') +
     '<div class="menu-sec"></div>' +
     item('登出', 'signOut()', esc(authUser && authUser.email ? authUser.email : '')) +
     '</div>';
 }
 
+
+/* ==================== 老師密碼：避免學生在教室電腦打開老師頁 ====================
+   只鎖住老師頁；大螢幕（?view=display、?view=diary）不需要密碼。
+   注意：這是畫面鎖，資料庫權限仍是 Google 帳號，懂程式的人仍可能繞過。 */
+var PIN_IDLE = 10 * 60 * 1000, pinFails = 0, pinWaitUntil = 0, pinLastActive = Date.now();
+function pinInfo() { return (cache.settings && cache.settings.pin && cache.settings.pin.hash) ? cache.settings.pin : null; }
+function pinHash(salt, pin) {
+  var bytes = new TextEncoder().encode(salt + ':' + pin);
+  return crypto.subtle.digest('SHA-256', bytes).then(function (buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  });
+}
+function pinUnlocked() {
+  var p = pinInfo(); if (!p) return true;
+  try {
+    var trust = JSON.parse(localStorage.getItem('pinTrust') || 'null');
+    if (trust && trust.h === p.hash && trust.until > Date.now()) return true;
+    var s = JSON.parse(sessionStorage.getItem('pinOK') || 'null');
+    if (s && s.h === p.hash && Date.now() - pinLastActive < PIN_IDLE) return true;
+  } catch (e) {}
+  return false;
+}
+function lockScreen() {
+  var wait = Math.max(0, Math.ceil((pinWaitUntil - Date.now()) / 1000));
+  return '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box">' +
+    '<div style="background:#fff;border:1px solid var(--line);border-radius:20px;padding:32px 28px;max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px">' +
+    '<h1 style="margin:0;font-size:22px">老師頁已上鎖</h1>' +
+    '<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6">請輸入老師密碼。大螢幕畫面不受影響。</p>' +
+    '<input id="pin-in" type="password" inputmode="numeric" autocomplete="off" aria-label="老師密碼" placeholder="老師密碼" ' +
+      'style="height:52px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font-size:22px;letter-spacing:.3em;text-align:center" onkeydown="if(event.key===\'Enter\')pinTry()">' +
+    '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)"><input type="checkbox" id="pin-trust" style="width:20px;height:20px">這是我的手機，30 天內不用再輸入</label>' +
+    '<button class="btn btn-blue" style="width:100%" onclick="pinTry()"' + (wait ? ' disabled' : '') + '>' + (wait ? '請等 ' + wait + ' 秒再試' : '解鎖') + '</button>' +
+    '<p style="margin:0;color:var(--muted);font-size:12px;line-height:1.6">在教室電腦請不要勾選；10 分鐘沒有操作會自動再上鎖。忘記密碼請找 Claude 協助重設。</p>' +
+    '</div></div>';
+}
+function pinTry() {
+  var p = pinInfo(), el = document.getElementById('pin-in');
+  if (!p || !el || Date.now() < pinWaitUntil) return;
+  var v = el.value.trim(), trust = document.getElementById('pin-trust').checked;
+  pinHash(p.salt, v).then(function (hx) {
+    if (hx === p.hash) {
+      pinFails = 0; pinLastActive = Date.now();
+      sessionStorage.setItem('pinOK', JSON.stringify({ h: p.hash }));
+      if (trust) localStorage.setItem('pinTrust', JSON.stringify({ h: p.hash, until: Date.now() + 30 * 864e5 }));
+      render();
+    } else {
+      pinFails++;
+      if (pinFails >= 5) { pinWaitUntil = Date.now() + 30000; pinFails = 0; setTimeout(render, 30500); }
+      render(); toast('密碼不正確');
+      setTimeout(function () { var x = document.getElementById('pin-in'); if (x) x.focus(); }, 50);
+    }
+  });
+}
+function lockNow() {
+  sessionStorage.removeItem('pinOK'); localStorage.removeItem('pinTrust'); menuOpen = false; render();
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+  document.addEventListener(ev, function () { if (VIEW !== 'display' && pinUnlocked()) pinLastActive = Date.now(); }, true);
+});
+setInterval(function () {   // 閒置超過 10 分鐘就重新上鎖（勾選「我的手機」的裝置除外）
+  if (VIEW === 'display' || !pinInfo() || !state) return;
+  if (!pinUnlocked() && !document.getElementById('pin-in')) { closeModal(); render(); }
+}, 15000);
+function openPinSetup() {
+  var has = !!pinInfo();
+  openModal('<h2>' + (has ? '更改老師密碼' : '設定老師密碼') + '</h2>' +
+    '<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.7">設定後，打開老師頁要先輸入密碼；大螢幕畫面不用。教室電腦 10 分鐘沒操作會自動上鎖。</p>' +
+    (has ? '<label class="pin-lbl">目前的密碼<input id="pin-old" type="password" inputmode="numeric" autocomplete="off"></label>' : '') +
+    '<label class="pin-lbl">新密碼（4～12 個數字或英文字）<input id="pin-new" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+    '<label class="pin-lbl">再輸入一次<input id="pin-new2" type="password" inputmode="numeric" autocomplete="new-password"></label>' +
+    '<div class="dialog-actions">' + (has ? '<button class="btn btn-line" onclick="pinRemove()">取消密碼</button>' : '') +
+    '<button class="btn btn-line" onclick="closeModal()">關閉</button><button class="btn btn-blue" onclick="pinSave()">儲存</button></div>');
+}
+function pinCheckOld() {
+  var p = pinInfo(); if (!p) return Promise.resolve(true);
+  return pinHash(p.salt, (document.getElementById('pin-old') || {}).value || '').then(function (hx) { return hx === p.hash; });
+}
+function pinSave() {
+  var a = document.getElementById('pin-new').value.trim(), b = document.getElementById('pin-new2').value.trim();
+  if (!/^[0-9A-Za-z]{4,12}$/.test(a)) { toast('密碼請用 4～12 個數字或英文字'); return; }
+  if (a !== b) { toast('兩次輸入的密碼不一樣'); return; }
+  pinCheckOld().then(function (ok) {
+    if (!ok) { toast('目前的密碼不正確'); return; }
+    var salt = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    pinHash(salt, a).then(function (hx) {
+      sessionStorage.setItem('pinOK', JSON.stringify({ h: hx })); pinLastActive = Date.now();
+      localStorage.removeItem('pinTrust');
+      write('setPin', [{ salt: salt, hash: hx, at: serverNow() }], '老師密碼已設定');
+      closeModal();
+    });
+  });
+}
+function pinRemove() {
+  pinCheckOld().then(function (ok) {
+    if (!ok) { toast('請先輸入目前的密碼'); return; }
+    write('setPin', [null], '已取消老師密碼'); closeModal();
+  });
+}
+
 function renderTeacher() {
+  if (state && !pinUnlocked()) return lockScreen();
   var h = '<header class="t-header">' +
     '<div class="t-title"><h1>作業繳交看板</h1><span>' + esc(state ? state.className : '') + (state ? '・全班 ' + state.count + ' 人' : '') + '</span></div>' +
     '<div class="datenav">' +

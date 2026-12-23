@@ -597,6 +597,10 @@ var API = {
     text = cleanText(text, 80);
     return dref('settings/announce').set(text).then(function () { return touch(text ? '公告：' + text : '公告已清除'); });
   },
+  /** 老師密碼：只存雜湊值（salt＋SHA-256），不存密碼本身；pin 為 null 代表取消密碼 */
+  setPin: function (pin) {
+    return dref('settings/pin').set(pin || null).then(function () { return touch(pin ? '老師密碼已設定' : '老師密碼已取消'); });
+  },
   saveSettings: function (o) {
     var className = cleanText(o.className, 20);
     var size = parseInt(o.size, 10);
